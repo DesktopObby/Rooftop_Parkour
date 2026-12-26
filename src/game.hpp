@@ -1,5 +1,7 @@
 #pragma once
 
+#include "tricks.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -28,13 +30,41 @@ struct Input {
     bool left = false;
     bool right = false;
     bool jump = false;
+    bool modified = false;
 };
 
 struct Game {
     Vec3 position{0, 0, 2.6f};
     float verticalSpeed = 0;
     float facing = 0;
+    float stride = 0;
+    bool walking = false;
     bool grounded = true;
+    Trick queued = Trick::none;
+    Trick active = Trick::none;
+    Trick landed = Trick::none;
+    float trickTime = 0;
+    float trickDuration = 0;
+
+    void select(Trick trick) {
+        if (grounded) {
+            queued = trick;
+            return;
+        }
+        if (active != Trick::none || position.y < 0) {
+            return;
+        }
+
+        const float remaining = (verticalSpeed + std::sqrt(verticalSpeed * verticalSpeed +
+                                                          42.0f * position.y)) / 21.0f;
+        if (remaining >= 0.36f) {
+            start(trick, std::min(style(trick).duration, remaining - 0.035f));
+        }
+    }
+
+    float trickProgress() const {
+        return active == Trick::none ? 0.0f : std::min(1.0f, trickTime / trickDuration);
+    }
 
     void step(Input& input, float cameraYaw) {
         const float forwardAxis = static_cast<float>(input.forward) - static_cast<float>(input.backward);
@@ -42,19 +72,36 @@ struct Game {
         const Vec3 ahead{std::sin(cameraYaw), 0, -std::cos(cameraYaw)};
         const Vec3 right{std::cos(cameraYaw), 0, std::sin(cameraYaw)};
         const Vec3 movement = ahead * forwardAxis + right * rightAxis;
-        if (dot(movement, movement) > 0) {
+        walking = !input.modified && dot(movement, movement) > 0;
+        if (walking) {
             position = position + unit(movement) * (5.8f * tickSeconds);
-            facing = std::atan2(movement.x, -movement.z);
+            if (active == Trick::none) {
+                facing = std::atan2(movement.x, -movement.z);
+            }
+            stride = std::remainder(stride + 13.0f * tickSeconds, fullTurn);
+        } else {
+            stride = 0;
+        }
+
+        if (input.jump && grounded) {
+            verticalSpeed = 7.8f;
+            grounded = false;
+            landed = Trick::none;
+            if (queued != Trick::none) {
+                start(queued, style(queued).duration);
+                queued = Trick::none;
+            }
+        }
+        input.jump = false;
+
+        if (active != Trick::none && trickProgress() < 1.0f) {
+            const Vec3 forward{std::sin(facing), 0, -std::cos(facing)};
+            position = position + forward * (style(active).forwardTravel * tickSeconds);
+            trickTime += tickSeconds;
         }
 
         const bool aboveRoof = std::abs(position.x) <= roofHalfWidth &&
                                std::abs(position.z) <= roofHalfDepth;
-        if (input.jump && grounded) {
-            verticalSpeed = 7.8f;
-            grounded = false;
-        }
-        input.jump = false;
-
         if (!aboveRoof) {
             grounded = false;
         }
@@ -66,11 +113,20 @@ struct Game {
                 position.y = 0;
                 verticalSpeed = 0;
                 grounded = true;
+                landed = trickProgress() >= 1.0f ? active : Trick::none;
+                active = Trick::none;
             }
         }
         if (position.y < -24) {
             *this = Game{};
         }
+    }
+
+private:
+    void start(Trick trick, float duration) {
+        active = trick;
+        trickTime = 0;
+        trickDuration = duration;
     }
 };
 

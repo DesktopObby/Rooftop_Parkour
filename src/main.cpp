@@ -31,6 +31,8 @@ struct Controls {
     Input movement;
     bool looking = false;
     bool running = true;
+    bool leftShift = false;
+    bool rightShift = false;
 
     void setLooking(SDL_Window* window, bool enabled) {
         require(SDL_SetWindowRelativeMouseMode(window, enabled), "마우스 캡처 전환 실패");
@@ -45,6 +47,7 @@ struct Controls {
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             movement = {};
+            leftShift = rightShift = false;
             if (looking) {
                 setLooking(window, false);
             }
@@ -71,11 +74,49 @@ struct Controls {
     }
 
     void handleKey(const SDL_KeyboardEvent& key, SDL_Window* window, Game& game) {
+        const bool pressed = key.down && !key.repeat;
         switch (key.scancode) {
-        case SDL_SCANCODE_W: movement.forward = key.down; break;
-        case SDL_SCANCODE_A: movement.left = key.down; break;
-        case SDL_SCANCODE_S: movement.backward = key.down; break;
-        case SDL_SCANCODE_D: movement.right = key.down; break;
+        case SDL_SCANCODE_W:
+            movement.forward = key.down;
+            if (pressed && movement.modified) { game.select(Trick::front); }
+            break;
+        case SDL_SCANCODE_A:
+            movement.left = key.down;
+            if (pressed && movement.modified) { game.select(Trick::left); }
+            break;
+        case SDL_SCANCODE_S:
+            movement.backward = key.down;
+            if (pressed && movement.modified) { game.select(Trick::back); }
+            break;
+        case SDL_SCANCODE_D:
+            movement.right = key.down;
+            if (pressed && movement.modified) { game.select(Trick::right); }
+            break;
+        case SDL_SCANCODE_LSHIFT:
+        case SDL_SCANCODE_RSHIFT: {
+            const bool wasModified = movement.modified;
+            (key.scancode == SDL_SCANCODE_LSHIFT ? leftShift : rightShift) = key.down;
+            movement.modified = leftShift || rightShift;
+            if (!wasModified && movement.modified) {
+                if (movement.forward) { game.select(Trick::front); }
+                else if (movement.backward) { game.select(Trick::back); }
+                else if (movement.left) { game.select(Trick::left); }
+                else if (movement.right) { game.select(Trick::right); }
+            }
+            break;
+        }
+        case SDL_SCANCODE_Q:
+            if (pressed) { game.select(Trick::cork); }
+            break;
+        case SDL_SCANCODE_E:
+            if (pressed) { game.select(Trick::gainer); }
+            break;
+        case SDL_SCANCODE_F:
+            if (pressed) { game.select(Trick::webster); }
+            break;
+        case SDL_SCANCODE_X:
+            if (pressed) { game.select(Trick::spin); }
+            break;
         case SDL_SCANCODE_SPACE:
             if (key.down && !key.repeat) {
                 movement.jump = true;
@@ -156,7 +197,7 @@ void pushMouse(Uint32 type, SDL_WindowID window) {
     require(SDL_PushEvent(&event), "테스트 마우스 입력 실패");
 }
 
-void smokeTest(Renderer& renderer, SDL_Window* window, const char* capturePath) {
+void smokeTest(Renderer& renderer, SDL_Window* window, const char* capturePath, const char* trickPath) {
     Game game;
     Camera camera;
     Controls controls;
@@ -166,9 +207,9 @@ void smokeTest(Renderer& renderer, SDL_Window* window, const char* capturePath) 
         for (int i = 0; i < steps; ++i) {
             pump(controls, window, game, camera);
             game.step(controls.movement, camera.yaw);
-            if (drawFrame(renderer, window, game, camera)) {
-                require(SDL_GL_SwapWindow(window), "GLES 프레임 표시 실패");
-            }
+        }
+        if (drawFrame(renderer, window, game, camera)) {
+            require(SDL_GL_SwapWindow(window), "GLES 프레임 표시 실패");
         }
     };
 
@@ -246,8 +287,71 @@ void smokeTest(Renderer& renderer, SDL_Window* window, const char* capturePath) 
     if (!game.grounded || game.position.y != 0 || game.position.x != 0) {
         throw std::runtime_error("낙하 후 재시작 검증 실패");
     }
-    SDL_Log("PASS: GLES 3.0 렌더링, WASD, 점프와 착지, 우클릭 카메라, 낙하 후 재시작");
+struct TrickCheck {
+        SDL_Scancode key;
+        Trick trick;
+        bool shift;
+    };
+    constexpr std::array checks{
+        TrickCheck{SDL_SCANCODE_W, Trick::front, true},
+        TrickCheck{SDL_SCANCODE_S, Trick::back, true},
+        TrickCheck{SDL_SCANCODE_A, Trick::left, true},
+        TrickCheck{SDL_SCANCODE_D, Trick::right, true},
+        TrickCheck{SDL_SCANCODE_Q, Trick::cork, false},
+        TrickCheck{SDL_SCANCODE_E, Trick::gainer, false},
+        TrickCheck{SDL_SCANCODE_F, Trick::webster, false},
+        TrickCheck{SDL_SCANCODE_X, Trick::spin, false}
+    };
+    for (const auto& check : checks) {
+        game = Game{};
+        camera = Camera{};
+        if (check.shift) {
+            pushKey(SDL_SCANCODE_LSHIFT, true, id);
+        }
+        pushKey(check.key, true, id);
+        tick(1);
+        if (game.queued != check.trick || !game.grounded) {
+            throw std::runtime_error(std::string(style(check.trick).name) + " 기술 예약 검증 실패");
+        }
+
+        pushKey(SDL_SCANCODE_SPACE, true, id);
+        tick(35);
+        if (game.active != check.trick || game.trickProgress() < 0.4f) {
+            throw std::runtime_error(std::string(style(check.trick).name) + " 공중 회전 검증 실패");
+        }
+        if (trickPath && check.trick == Trick::cork) {
+            require(drawFrame(renderer, window, game, camera), "코르크 화면이 비어 있습니다");
+            renderer.capture(trickPath);
+            require(SDL_GL_SwapWindow(window), "코르크 프레임 표시 실패");
+        }
+
+        pushKey(SDL_SCANCODE_SPACE, false, id);
+        pushKey(check.key, false, id);
+        if (check.shift) {
+            pushKey(SDL_SCANCODE_LSHIFT, false, id);
+        }
+        tick(64);
+        if (!game.grounded || game.landed != check.trick || game.active != Trick::none) {
+            throw std::runtime_error(std::string(style(check.trick).name) + " 착지 검증 실패");
+        }
+    }
+
+    pushKey(SDL_SCANCODE_SPACE, true, id);
+    tick(9);
+    pushKey(SDL_SCANCODE_Q, true, id);
+    tick(6);
+    if (game.active != Trick::cork || game.grounded) {
+        throw std::runtime_error("공중 기술 전환 검증 실패");
+    }
+    pushKey(SDL_SCANCODE_F, true, id);
+    tick(8);
+    if (game.active != Trick::cork) {
+        throw std::runtime_error("공중 기술 중복 방지 검증 실패");
+    }
+    SDL_Log("PASS: GLES 3.0, WASD, 점프, 카메라, 추락 후 재시작, 공중 기술 8종과 착지");
 }
+
+constexpr const char* windowTitle = "Rooftop Parkour | WASD · SPACE · Shift+WASD · Q E F X";
 
 void play(Renderer& renderer, SDL_Window* window) {
     Game game;
@@ -255,6 +359,7 @@ void play(Renderer& renderer, SDL_Window* window) {
     Controls controls;
     Uint64 previous = SDL_GetTicksNS();
     double elapsed = 0;
+    std::string title = windowTitle;
     while (controls.running) {
         pump(controls, window, game, camera);
         if (!controls.running) {
@@ -267,6 +372,18 @@ void play(Renderer& renderer, SDL_Window* window) {
             game.step(controls.movement, camera.yaw);
             elapsed -= tickSeconds;
         }
+        std::string nextTitle = windowTitle;
+        if (game.active != Trick::none) {
+            nextTitle += std::string(" | ") + style(game.active).name;
+        } else if (game.queued != Trick::none) {
+            nextTitle += std::string(" | 다음 점프: ") + style(game.queued).name;
+        } else if (game.landed != Trick::none) {
+            nextTitle += std::string(" | 착지: ") + style(game.landed).name;
+        }
+        if (title != nextTitle) {
+            title = nextTitle;
+            SDL_SetWindowTitle(window, title.c_str());
+        }
         if (drawFrame(renderer, window, game, camera)) {
             require(SDL_GL_SwapWindow(window), "GLES 프레임 표시 실패");
         }
@@ -277,16 +394,16 @@ void play(Renderer& renderer, SDL_Window* window) {
 } // namespace
 
 int main(int argc, char* argv[]) {
-    const bool testing = argc == 3 && std::string_view(argv[1]) == "--smoke-test";
+    const bool testing = (argc == 3 || argc == 4) && std::string_view(argv[1]) == "--smoke-test";
     if (!testing && argc != 1) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "사용법: rooftop_parkour [--smoke-test 화면.bmp]");
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "사용법: rooftop_parkour [--smoke-test 화면.bmp [기술.bmp]]");
         return 2;
     }
     try {
         Sdl sdl;
         setGlesAttributes();
         const std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(
-            SDL_CreateWindow("Rooftop Parkour | WASD · SPACE · 우클릭 · R", 1152, 720,
+            SDL_CreateWindow(windowTitle, 1152, 720,
                              SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY),
             SDL_DestroyWindow);
         require(window != nullptr, "SDL 게임 창 생성 실패");
@@ -296,7 +413,7 @@ int main(int argc, char* argv[]) {
         SDL_GL_SetSwapInterval(testing ? 0 : 1);
         Renderer renderer;
         if (testing) {
-            smokeTest(renderer, window.get(), argv[2]);
+            smokeTest(renderer, window.get(), argv[2], argc == 4 ? argv[3] : nullptr);
         } else {
             play(renderer, window.get());
         }
