@@ -1,7 +1,7 @@
 [Setup]
 AppId={{3DDBC8A1-1EA6-4EAB-AB34-E0CE9936BE7A}
 AppName=Rooftop Parkour R30
-AppVersion=1.4.0
+AppVersion=1.5.0
 AppPublisher=DesktopObby
 DefaultDirName={localappdata}\Programs\Rooftop Parkour R30
 DefaultGroupName=Rooftop Parkour R30
@@ -14,7 +14,7 @@ MinVersion=10.0.17763
 WizardStyle=modern
 SetupIconFile=RooftopParkour.ico
 OutputDir=build
-OutputBaseFilename=Rooftop-Parkour-R30-Windows-x64-v1.4.0-Setup
+OutputBaseFilename=Rooftop-Parkour-R30-Windows-x64-v1.5.0-Setup
 Compression=lzma2
 SolidCompression=yes
 

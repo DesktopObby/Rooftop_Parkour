@@ -1,6 +1,6 @@
 param(
     [string]$Sdk = (Join-Path $env:LOCALAPPDATA 'Android/Sdk'),
-    [string]$Output = (Join-Path $PSScriptRoot 'build/Rooftop-Parkour-R30-v1.4.2.apk')
+    [string]$Output = (Join-Path $PSScriptRoot 'build/Rooftop-Parkour-R30-v1.5.0.apk')
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-Checked([string]$Program, [string[]]$Arguments) {

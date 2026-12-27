@@ -82,6 +82,7 @@
 #rp-artifact-clone #book p{margin:6px 0;font-size:12px;}
 #rp-artifact-clone #book dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:4px 12px;margin:8px 0;}
 #rp-artifact-clone #book dl>div{padding:4px 0;border-top:1px solid #ffffff20;}
+#rp-artifact-clone #book dl[hidden]{display:none;}
 #rp-artifact-clone #book dt{color:#f1cb79;}
 #rp-artifact-clone #book dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:3px;}
 #rp-artifact-clone #book kbd{font:inherit;font-size:11px;background:#29343a;padding:0 4px;border-radius:2px;white-space:nowrap;}
@@ -93,7 +94,7 @@
 <div id="black" style="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:9"></div><div id="msg"></div><button id="act">📦 Start Delivery (G)</button><div id="hud"></div><div id="tricks"></div><div id="stick"><div id="knob"></div></div><div id="pad"></div><div id="flip"><div id="fknob">Flip</div></div>
 <section id="book" aria-labelledby="book-title" hidden>
  <header><h2 id="book-title">Trick Book</h2><button id="book-close" type="button">Close</button></header>
- <p>Jump first. Keep the earlier direction held while adding the next key. On touch screens, use the move buttons and the flip stick.</p>
+ <p id="book-instructions">Jump first. Keep the earlier direction held while adding the next key. On touch screens, use the move buttons and the flip stick.</p>
  <dl>
   <div><dt>Frontflip</dt><dd><kbd>Shift + W</kbd></dd></div>
   <div><dt>Backflip</dt><dd><kbd>Shift + S</kbd></dd></div>
@@ -104,11 +105,16 @@
   <div><dt>Aerial</dt><dd><kbd>Shift + W</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + A / D</kbd></dd></div>
   <div><dt>Front Full</dt><dd><kbd>Shift + S</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + A / D</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + W</kbd></dd></div>
   <div><dt>Cork 720</dt><dd><kbd>Shift + W</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + A / D</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + S</kbd></dd></div>
+  <div><dt>Back Full</dt><dd><kbd>Shift + W</kbd> → <kbd>Shift + D</kbd> → <kbd>Shift + A</kbd></dd></div>
+  <div><dt>Barani</dt><dd><kbd>Shift + S</kbd> → <kbd>Shift + W</kbd> → <kbd>Shift + A</kbd></dd></div>
+  <div><dt>Side Twist</dt><dd><kbd>Shift + A</kbd> → <kbd>Shift + D</kbd></dd></div>
+  <div><dt>Pipe Hang</dt><dd><kbd>H</kbd> near a pipe, <kbd>Space</kbd> to release</dd></div>
   <div><dt>360 Spin</dt><dd><kbd>X</kbd></dd></div>
   <div><dt>Dive</dt><dd><kbd>B</kbd></dd></div>
   <div><dt>Swallow</dt><dd><kbd>B</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + W</kbd></dd></div>
  </dl>
- <details><summary>Movement controls</summary>
+ <dl id="touch-book" hidden></dl>
+ <details id="book-movement"><summary>Movement controls</summary>
   <p>WASD Move · Z Walk · Space Jump / wall jump · C Climb · Ctrl Slide / safety roll · V Camera · G Delivery · R Respawn / hold for lobby · Alt Release mouse</p>
  </details>
 </section>
@@ -173,7 +179,7 @@ function winTex(w,h){const k=w+'_'+h;if(wc[k])return wc[k];const e=document.crea
 function mats(w,h,d,c,solid,y){if(!solid)return new T.MeshBasicMaterial({color:c});if(y<0)return new T.MeshLambertMaterial({color:c});
  if(h<20)return new T.MeshLambertMaterial({color:0x4a5390});
  const a=new T.MeshLambertMaterial({color:0x252b55}),b=new T.MeshLambertMaterial({color:0x4b5488});return[a,a,b,b,a,a]}
-const boxes=[],zips=[],pipes=[],pads=[];
+const boxes=[],zips=[],pipes=[],pads=[],hangBars=[];
 const edgeMat=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:'attribute vec3 off;varying float d;void main(){d=-(modelViewMatrix*vec4(position,1.)).z;vec4 m=modelViewMatrix*vec4(position+off*max(1.,d*.065),1.);gl_Position=projectionMatrix*m;}',fragmentShader:'varying float d;void main(){gl_FragColor=vec4(mix(vec3(.12,.42,1.),vec3(1.,.82,.12),clamp((d-6.)/45.,0.,1.)),1.);}'});
 const TY=(i,j)=>!j&&i>=-1&&i<=1?[5,3,4][i+1]:(i*5+j*11+600)%6;
 function edges(w,h,d){const P=[],O=[],D=[w,h,d];for(let x=0;x<3;x++)for(const u of[-1,1])for(const q of[-1,1]){const dim=[.11,.11,.11];dim[x]=D[x];
@@ -183,18 +189,18 @@ function edges(w,h,d){const P=[],O=[],D=[w,h,d];for(let x=0;x<3;x++)for(const u 
 const gridX=i=>i*20,gridZ=j=>j*20-(j>0?6:0);
 const parkBlocks=[[-2,-2],[2,-1],[3,2],[-2,3],[5,-3],[6,2]];
 const isPark=(i,j)=>parkBlocks.some(([x,z])=>x===i&&z===j);
-const H=(i,j)=>30+((i*7+j*13+693)%5)*1.6+(TY(i,j)==3?7:0)+(i>5?((i*17+j*3+43)%7)*2.7:0);
+const H=(i,j)=>30+((i*7+j*13+693)%5)*1.6+(TY(i,j)==3?7:0)+(i>5?((i*17+j*3+43)%7)*2.7:0)+(i>=21?14+(i-21)*2+((i*19+j*7+128)%6)*4:0);
 function box(x,y,z,w,h,d,c,solid=true,par=S){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mats(w,h,d,c,solid,y));if(solid){m.castShadow=y>0;m.receiveShadow=true}m.position.set(x,y,z);par.add(m);
 if(solid&&y>0)m.add(edges(w,h,d));
 if(solid)boxes.push({x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,z0:z-d/2,z1:z+d/2});return m}
-box(90,-1,0,900,2,760,0x1b2a63);
+box(180,-1,0,1100,2,760,0x1b2a63);
 let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
 const cols=[0x8d5a4a,0x6f7f91,0xb89b7a,0x5d6b62,0x9a8f9f];
 const others=new T.Group(),sky=new T.Group();S.add(others,sky);
 const ads=[['NEON RUN','#00f0ff'],['FLIP 24H','#ff2bd6'],['SKY NOODLE','#fff23a'],['BOUNCE','#39ff88'],['ROOF CLUB','#b05cff']].map(([t,c])=>{
  const e=document.createElement('canvas');e.width=256;e.height=128;const x=e.getContext('2d');x.fillStyle='#0a0a22';x.fillRect(0,0,256,128);
  x.shadowColor=x.strokeStyle=x.fillStyle=c;x.shadowBlur=16;x.lineWidth=6;x.strokeRect(12,12,232,104);x.font='800 36px Rooftop Bailed';x.textAlign='center';x.textBaseline='middle';x.fillText(t,128,66,210);x.fillText(t,128,66,210);return new T.CanvasTexture(e)});
-for(let i=-7;i<=20;i++)for(let j=-7;j<=7;j++){
+for(let i=-7;i<=25;i++)for(let j=-7;j<=7;j++){
  if(isPark(i,j))continue;
  const x=gridX(i),z=gridZ(j),h=H(i,j);
  const g=j?others:S;box(x,h/2,z,10.5,h,10.5,cols[(i*3+j*5+99)%5],true,g);
@@ -375,10 +381,10 @@ function gale(m){if(!ac)return;if(!wg){const n=ac.createBuffer(1,ac.sampleRate,a
   const s=ac.createBufferSource();s.buffer=n;s.loop=true;wf=ac.createBiquadFilter();wf.type='bandpass';wf.Q.value=5;wg=ac.createGain();wg.gain.value=0;s.connect(wf);wf.connect(wg);wg.connect(ac.destination);s.start()}
  wg.gain.setTargetAtTime(Math.max(0,m-.2)*.45,ac.currentTime,.08);wf.frequency.setTargetAtTime(600+m*2400,ac.currentTime,.1)}
 const J=[upper,head,...arms.flat(),...legs.flat()];
-function startRag(){auto=null;flip=vault=null;slide=roll=0;rag={t:0,land:0,from:V(pivot.rotation.x,pivot.rotation.y,pivot.rotation.z),w:J.map(()=>[Math.random()*5-2.5,Math.random()*4-2])};buzz(80)}
+function startRag(){holdingPipe=null;auto=null;flip=vault=null;slide=roll=0;rag={t:0,land:0,from:V(pivot.rotation.x,pivot.rotation.y,pivot.rotation.z),w:J.map(()=>[Math.random()*5-2.5,Math.random()*4-2])};buzz(80)}
 function unrag(){rag=null;$('black').style.transition='opacity .8s';$('black').style.opacity=0;J.forEach(j=>j.rotation.set(0,0,0))}
-let jx=0,jy=0,diveTime=0,diveBlend=0;
-const air0=()=>!ground&&!rag&&!vault&&!climbWall&&!zip&&stun<=0;
+let jx=0,jy=0,diveTime=0,diveBlend=0,takeoffForward=0,holdingPipe=null,pipeCooldown=0;
+const air0=()=>!ground&&!rag&&!vault&&!climbWall&&!zip&&!holdingPipe&&stun<=0;
 function newFlip(){if(!flip)auto=null;flip=flip||{x:0,y:0,z:0,wx:0,wy:0,wz:0,sp:0,part:null,sections:[],started:false}}
 function spin(){if(!air0()){say("Jump first!");return}newFlip();flip.sp+=TAU;whoosh(400,1800,.4,1)}
 function dive(){
@@ -389,8 +395,22 @@ function dive(){
  v.y=Math.min(4,v.y)-1.5;diveTime=.82;
  whoosh(380,1900,.46,1);
 }
-function act(a){if(a==='d')dive();else if(a=='j')jumpBuf=.15;else if(a=='s'){rollBuf=.4;if(ground&&Math.hypot(v.x,v.z)>4){slide=.7;v.x*=1.25;v.z*=1.25;say("Slide");whoosh(900,200,.5,.8)}}else spin()}
-[["Spin",'q'],["Roll / Slide",'s'],["Jump",'j'],["Dive",'d']].forEach(([n,a])=>{
+function grabPipe(){
+ if(holdingPipe){releasePipe(false);return;}
+ if(!air0()||pipeCooldown>0)return;
+ const bar=hangBars.find(bar=>Math.abs(p.x-bar.x)<.85&&Math.abs(p.y+1.92-bar.y)<.75&&Math.abs(p.z-bar.z)<bar.half);
+ if(!bar)return;
+ const side=p.x<=bar.x?-1:1;
+ holdingPipe={bar,side};v.set(0,0,0);flip=null;diveTime=0;
+ face=side<0?-Math.PI/2:Math.PI/2;say('Pipe Hang');award(35);
+}
+function releasePipe(jump){
+ if(!holdingPipe)return;
+ const {side}=holdingPipe;holdingPipe=null;pipeCooldown=.42;
+ v.set(side*(jump?5:1.5),jump?8.5:-1,0);jumpBuf=0;
+}
+function act(a){if(a==='h')grabPipe();else if(a==='d')dive();else if(a=='j')jumpBuf=.15;else if(a=='s'){rollBuf=.4;if(ground&&Math.hypot(v.x,v.z)>4){slide=.7;v.x*=1.25;v.z*=1.25;say("Slide");whoosh(900,200,.5,.8)}}else spin()}
+[["Spin",'q'],["Roll / Slide",'s'],["Jump",'j'],["Dive",'d'],["Grab",'h']].forEach(([n,a])=>{
  const b=document.createElement('button');b.textContent=n;b.style.height='52px';if(a===null)b.style.visibility='hidden';
  if(a==='q')requestAnimationFrame(()=>bindTech(b,'spin'));else b.onpointerdown=e=>{e.preventDefault();act(a)};$('pad').append(b)});
 // 플립 조이스틱: 밀고 있는 동안 그 방향으로 회전
@@ -410,6 +430,9 @@ const styles={
  cork:{label:'Cork',axis:[1,.86,-.13],pts:190},gainer:{label:'Gainer',axis:[1,0,0],pts:160,push:2.15},
  aerial:{label:'Aerial',axis:[-.26,0,1],pts:125},
  frontFull:{label:'Front Full',axis:[-1,1,0],pts:210},
+ backFull:{label:'Back Full',axis:[1,1,0],pts:215},
+ barani:{label:'Barani',axis:[-1,.5,0],pts:180},
+ sideTwist:{label:'Side Twist',axis:[0,.68,-1],pts:175},
  cork720:{label:'Cork 720',axis:[1,2,-.13],pts:260},
  swallow:{label:'Swallow',axis:[-1,0,0],pts:190},
  webster:{label:'Webster',axis:[-1,0,0],pts:150,push:1.55},spin:{label:'360 Spin',axis:[0,1,0],pts:80}
@@ -424,6 +447,9 @@ function directTrick(){
   const held=[...pressed].filter(code=>dirKey[code]&&!code.startsWith('Arrow'));
   const last=held.at(-1),previous=held.at(-2),firstKey=held.at(-3);
   if(last&&!blockedTricks.has(last)){
+   if(firstKey==='KeyW'&&previous==='KeyD'&&last==='KeyA')return 'backFull';
+   if(firstKey==='KeyS'&&previous==='KeyW'&&last==='KeyA')return 'barani';
+   if(previous==='KeyA'&&last==='KeyD')return 'sideTwist';
    if(firstKey==='KeyW'&&(previous==='KeyA'||previous==='KeyD')&&last==='KeyS')return 'cork720';
    if(firstKey==='KeyS'&&(previous==='KeyA'||previous==='KeyD')&&last==='KeyW')return 'frontFull';
    if(previous==='KeyW'&&(last==='KeyA'||last==='KeyD'))return 'aerial';
@@ -442,7 +468,7 @@ function directTrick(){
 }
 const forwardSpeed=heading=>-v.x*Math.sin(heading)-v.z*Math.cos(heading);
 function motionTrick(part){
- if(styles[part.id].axis[0]===-1&&part.id!=='frontFull'&&part.dived)return 'swallow';
+ if((part.id==='front'||part.id==='webster')&&part.dived)return 'swallow';
  if(part.forward>=2.6){
   if(part.id==='front')return 'webster';
   if(part.id==='back')return 'gainer';
@@ -475,7 +501,7 @@ function manualTurn(dt){
   if(auto)auto=null;
   if(flip.part?.id!==id){
    finishPart();
-   flip.part={id,angle:0,heading:face,forward:forwardSpeed(face),dived:diveTime>0};flip.started=true;
+   flip.part={id,angle:0,heading:yaw,forward:Math.max(takeoffForward,forwardSpeed(yaw)),dived:diveTime>0};flip.started=true;
    const push=styles[id].push;
    if(push){v.x-=Math.sin(face)*push;v.z-=Math.cos(face)*push;}
   }
@@ -592,7 +618,7 @@ window.addEventListener('keydown',e=>{
   return;
  }
  if(!native&&!root.contains(document.activeElement)||e.altKey||e.metaKey||e.ctrlKey&&!c.startsWith('Control'))return;
- if(!controls[c]&&!dirKey[c]&&!['Space','KeyB','KeyC','KeyR','KeyV','KeyG','KeyZ','Escape','ShiftLeft','ShiftRight','ControlLeft','ControlRight'].includes(c))return;
+ if(!controls[c]&&!dirKey[c]&&!['Space','KeyB','KeyH','KeyC','KeyR','KeyV','KeyG','KeyZ','Escape','ShiftLeft','ShiftRight','ControlLeft','ControlRight'].includes(c))return;
  if(c!=='Escape'||aiming)e.preventDefault();
  if(e.repeat)return;
  if(intro>=0&&c!=='Escape')endIntro();
@@ -603,6 +629,7 @@ window.addEventListener('keydown',e=>{
  }else if(c.startsWith('Shift'))for(const code of pressed)if(dirKey[code]&&!code.startsWith('Arrow'))blockedTricks.delete(code);
  if(c==='Space')act('j');
  else if(c==='KeyB')dive();
+ else if(c==='KeyH')grabPipe();
  else if(c==='KeyC')climbing=true;
  else if(c==='KeyR')respawnDown();
  else if(c==='KeyV')toggle();
@@ -665,8 +692,31 @@ R.domElement.onpointerup=R.domElement.onpointercancel=R.domElement.onlostpointer
  if(pinch&&e.pointerId===pinch.id)pinch=null;
  if(look&&e.pointerId===look.id){look=pinch;pinch=null;}
 };
-$('reset').onclick=()=>{zip=null;unrag();p.set(0,H(0,0)+.1,2);v.set(0,0,0);flip=vault=null;stun=0};
+$('reset').onclick=()=>{zip=holdingPipe=null;unrag();p.set(0,H(0,0)+.1,2);v.set(0,0,0);flip=vault=null;stun=0};
 const trickBook=$('book'),trickBookToggle=$('guide');
+const touchBook=$('touch-book'),keyboardBook=trickBook.querySelector('dl');
+const touchMoves=[
+ ['Frontflip','Jump → Flip up'],['Backflip','Jump → Flip down'],['Sideflip','Jump → Flip left / right'],
+ ['Gainer','Jump → Gainer'],['Webster','Jump → Webster'],['Cork','Jump → Cork'],['Aerial','Jump → Aerial'],
+ ['Front Full','Jump → Front Full'],['Cork 720','Jump → Cork 720'],['360 Spin','Jump → Spin'],
+ ['Swallow','Jump → Dive → Flip up'],['Pipe Hang','Jump → Grab · Jump to release'],
+ ['Back Full','Jump → Back Full'],['Barani','Jump → Barani'],['Side Twist','Jump → Side Twist'],
+ ['Vaults','Move into a low obstacle · approach speed and angle choose the vault']
+];
+for(const [name,input] of touchMoves){
+ const row=document.createElement('div'),term=document.createElement('dt'),hint=document.createElement('dd');
+ term.textContent=name;hint.textContent=input;row.append(term,hint);touchBook.append(row);
+}
+function updateBookInput(touch){
+ keyboardBook.hidden=touch;touchBook.hidden=!touch;
+ $('book-instructions').textContent=touch?'Jump first, then hold the named move button or drag Flip.':'Jump first. Keep the earlier direction held while adding the next key.';
+ $('book-movement').querySelector('p').textContent=touch
+  ?'Move stick · Jump · Climb · Roll / Slide · Grab · Dive · Respawn · hold Respawn for lobby'
+  :'WASD Move · Space Jump / wall jump · C Climb · H Grab · B Dive · Ctrl Slide / safety roll · R Respawn / hold for lobby · Alt Release mouse';
+}
+updateBookInput(/Android/i.test(navigator.userAgent)||matchMedia('(pointer: coarse)').matches);
+trickBookToggle.addEventListener('pointerdown',event=>updateBookInput(event.pointerType==='touch'||/Android/i.test(navigator.userAgent)));
+
 function showTrickBook(open){
  if(open){
   if(intro>=0)endIntro();
@@ -699,7 +749,7 @@ const hit=(x,y,z,h)=>{
  return touches(boxes[0])?boxes[0]:nearbyBlocks(x,z).find(touches);
 };
 function step(dt){
- let ix=mx+(isShift()?0:Number(!!keys.KeyD)-Number(!!keys.KeyA)),iz=my+(isShift()?0:Number(!!keys.KeyS)-Number(!!keys.KeyW));
+ let ix=mx+(isShift()&&!ground?0:Number(!!keys.KeyD)-Number(!!keys.KeyA)),iz=my+(isShift()&&!ground?0:Number(!!keys.KeyS)-Number(!!keys.KeyW));
  if(rag){ix=iz=0;jumpBuf=0;}
  else if(v.y<-29&&air>.70&&!flip&&!onPad()){
   startRag();rag.fall=true;
@@ -715,6 +765,15 @@ function step(dt){
  }
  diveTime=ground||rag||vault||zip||climbWall?0:Math.max(0,diveTime-dt);
  jumpBuf-=dt;rollBuf-=dt;stun-=dt;slide-=dt;roll-=dt;
+ pipeCooldown=Math.max(0,pipeCooldown-dt);
+ if(holdingPipe){
+  if(jumpBuf>0){releasePipe(true);return;}
+  const {bar,side}=holdingPipe;
+  const pull=1-Math.exp(-dt*14);
+  p.x+=(bar.x+side*.28-p.x)*pull;p.y+=(bar.y-1.92-p.y)*pull;
+  p.z=Math.max(bar.z-bar.half+.12,Math.min(bar.z+bar.half-.12,p.z+wz*dt*1.8));
+  return;
+ }
  if(vault){
   vault.t+=dt/vault.d;const q=Math.min(1,vault.t),start=vault.a,end=vault.b;
   if(vault.grab){
@@ -723,7 +782,7 @@ function step(dt){
    if(vault.desperate)p.y+=.31*Math.sin(Math.PI*blend01(0,.56,q));
   }else{
    p.lerpVectors(start,end,blend01(0,1,q));
-   p.y+=Math.sin(Math.PI*q)*.27;
+   p.y+=Math.sin(Math.PI*q)*(vault.n==='Kong Vault'?.48:vault.n==='Dash Vault'?.36:.27);
   }
   if(q===1){v.copy(vault.v);if(vault.desperate)roll=.50;vault=null;}
   return;
@@ -740,7 +799,8 @@ function step(dt){
  if(slide<=0){const k=1-Math.exp(-dt*(ground?(moving?4:6):(moving?1:0))),sp=stun>0?1.5:keys.KeyZ?4.2:12.25;
   v.x+=(wx*sp-v.x)*k;v.z+=(wz*sp-v.z)*k}
  const hs=Math.hypot(v.x,v.z);if(!flip&&!rag){if(moving&&hs>.5)face=Math.atan2(-v.x,-v.z);else if(first)face=yaw}
- if(jumpBuf>0&&ground){whoosh(250,900,.2,.6);v.y=12.25;ground=false;jumpBuf=0;slide=0;drop();}
+ if(jumpBuf>0&&ground){whoosh(250,900,.2,.6);takeoffForward=forwardSpeed(yaw);v.y=12.25;ground=false;jumpBuf=0;slide=0;drop();
+  if(isShift())for(const code of pressed)if(dirKey[code])blockedTricks.delete(code);}
  wall-=dt;v.y-=20*dt*(auto&&flip&&auto.left>0?.55:wall>0?.25:1);
  if(rag?.fall&&!rag.land)assistFall(dt);
  const h=slide>0?.9:1.7;
@@ -757,8 +817,9 @@ function step(dt){
   const low=rise<=1.35,ledge=!ground&&rise<=2.3&&moving;
   if((low&&moving||ledge)&&!flip){
    const thin=b[a+'1']-b[a+'0']<1,end=p.clone().addScaledVector(dir,thin&&low?2:1);end.y=b.y1+.02;
-   const name=low?["Speed Vault","Kong Vault","Lazy Vault"][Math.floor(Math.random()*3)]:"Climb Up";
-   vault={a:p.clone(),b:end,t:0,d:low?.4:.55,v:v.clone().setY(0),n:name};say(name);whoosh(500,1500,.25,.8);award(30);return}
+   const lateral=Math.abs(a==='x'?wz:wx);
+   const name=!low?'Climb Up':lateral>.58?'Lazy Vault':hs>9?(thin?'Speed Vault':'Kong Vault'):hs>6?'Dash Vault':'Safety Vault';
+   vault={a:p.clone(),b:end,t:0,d:low?.4:.55,v:v.clone().setY(0),n:name,side:Math.sign(a==='x'?wz:wx)||1};say(name);whoosh(500,1500,.25,.8);award(30);return}
   if(!ground&&jumpBuf>0&&wj<1&&st>=15){wj++;st-=15;v[a]*=-.8;v.y=8;jumpBuf=0;wall=0;say("Wall Jump");award(40)}
   else{if(!ground&&moving&&air<.7&&v.y>-4&&wall<=0){v.y=6;wall=.45;air=.7;say("Wall Run");award(40)}v[a]*=.3}
  }
@@ -767,7 +828,7 @@ function step(dt){
   if(underfoot.length)p.y=Math.max(...underfoot.map(step=>step.y1));
  }
  const fall=v.y,ny=p.y+v.y*dt,b=hit(p.x,ny,p.z,h);
- if(!b){p.y=ny;ground=false;air+=dt}
+ if(!b){if(ground)takeoffForward=forwardSpeed(yaw);p.y=ny;ground=false;air+=dt}
  else if(v.y<=0){p.y=b.y1;v.y=0;if(b.lamp&&fall<-1)lampImpact(b.lamp);
   if(!rag&&fall<-6&&onPad()){v.y=9;flip=null;say("Safe!",'#ffd21f');whoosh(150,700,.35,1.8);buzz(60);return}
   if(rag){if(!rag.land){rag.land=.001;if(p.y>2)deathSpot=p.clone();if(rag.fall){lose();if(p.y>2)rag.fall=false;}v.x*=.3;v.z*=.3;buzz([250,50,200]);rag.w.forEach(w=>{w[0]+=Math.random()*20-10})}}
@@ -831,13 +892,30 @@ function pose(dt){
   k=k.map(angle=>angle+(-.16-angle)*reach);
   lean+=(-.62-lean)*reach;
  }
+ if(holdingPipe){a=[2.99,2.99];l=[.23,.34];k=[-.51,-.59];elbows=[.42,.39];lean=-.08;}
  if(zip){a=[2.87,2.95];l=[.31,.40];k=[-.72,-.66];elbows=[.38,.32];lean=-.08;}
  if(climbWall&&!vault){const cycle=Math.sin(climbElapsed*6);a=[2.07+cycle*.43,2.07-cycle*.43];l=[.73-cycle*.53,.73+cycle*.53];k=[-.90,-1.12];elbows=[.64,.64];lean=-.17;}
  if(vault){
   const q=vault.t,push=Math.sin(Math.PI*q),reaching=vault.grab;
   a=reaching?[2.9-.77*blend01(.45,.94,q),2.9-.91*blend01(.41,.94,q)]:vault.n==='Kong Vault'?[1.38+push*.7,1.38+push*.7]:[1.65+push*.55,.67-push*.35];
+  if(!reaching){
+   const plant=blend01(.12,.35,q)*(1-blend01(.55,.83,q));
+   const lead=blend01(.06,.24,q)*(1-blend01(.62,.93,q));
+   const side=vault.side||1,i=side>0?0:1,j=1-i;
+   if(vault.n==='Dash Vault'){
+    a=[.42-1.08*plant,.40-1.05*plant];l=[.28+1.60*lead,.27+1.54*lead];k=[-.35-.44*lead,-.33-.43*lead];lean=.47*lead;
+   }else if(vault.n==='Kong Vault'){
+    a=[1.12+1.35*plant,1.14+1.29*plant];l=[.33+1.52*push,.31+1.45*push];k=[-.40-1.23*push,-.38-1.20*push];lean=-.73*plant;
+   }else if(vault.n==='Speed Vault'||vault.n==='Lazy Vault'||vault.n==='Safety Vault'){
+    const lazy=vault.n==='Lazy Vault',safe=vault.n==='Safety Vault';
+    a[i]=1.11+1.36*plant;a[j]=lazy?1.13+.89*blend01(.50,.78,q):.44-.85*push;
+    l[i]=.26+(safe?.72:1.27)*lead;l[j]=.33+(lazy?1.36:.83)*push;
+    k[i]=-.38-(safe?.7:1.15)*plant;k[j]=-.43-.89*push;
+    hips[i]=-.56*push*side;hips[j]=-.68*push*side;lean=(safe?-.21:-.45)*push;
+   }
+  }
   if(vault.desperate){const reach=blend01(.06,.32,q);a=[1.40+1.5*reach-.86*blend01(.57,.98,q),1.18+1.69*blend01(.16,.54,q)-.73*blend01(.66,.98,q)];}
-  l=[.33+push*(reaching?1.25:1.52),.48+push*(reaching?.60:1.04)];k=[-.42-push*1.22,-.60-push*.78];elbows=[.35+push*.94,.33+push*.86];lean=-push*.59;
+  if(reaching){l=[.33+push*1.25,.48+push*.60];k=[-.42-push*1.22,-.60-push*.78];elbows=[.35+push*.94,.33+push*.86];lean=-push*.59;}
  }
  if(slide>0){a=[-.8,-.5];l=[1.5,1.2];k=[0,-1];lean=.9;}
  land-=dt;const c=Math.max(0,land/.3);
@@ -999,7 +1077,7 @@ function tick(dt){sun.position.copy(U.sd.value).multiplyScalar(60).add(p);sun.ta
 
 let auto=null,clock=0,drawn=0;
 rim.visible=false;edgeMat.visible=false;
-for(const [id,label] of [['gainer','Gainer'],['webster','Webster'],['cork','Cork'],['aerial','Aerial'],['frontFull','Front Full'],['cork720','Cork 720']]){
+for(const [id,label] of [['gainer','Gainer'],['webster','Webster'],['cork','Cork'],['aerial','Aerial'],['frontFull','Front Full'],['cork720','Cork 720'],['backFull','Back Full'],['barani','Barani'],['sideTwist','Side Twist']]){
  const button=document.createElement('button');button.textContent=label;
  bindTech(button,id);$('tricks').append(button);
 }
@@ -1046,20 +1124,20 @@ S.traverse(o=>{if(!o.isMesh)return;const m=o.material,G=o.geometry.type;
 for(const d of pads){box(d.x,d.y+.3,d.z,3.6,.45,3.6,0x2f5d8c,false);box(d.x,d.y+.54,d.z,1.4,.05,1.4,0xe8e4da,false)}
 // 빌딩 안 로비: (0,1) 건물 꼭대기 층
 const LY=H(0,1),lobbyLevel2=3.02,lobbyLevel3=6.24,lobbyRoof=11.50,P=(x,y,z,w,h,d,c,solid=true)=>{const m=box(x,y,z,w,h,d,c,solid,S);m.material=new T.MeshLambertMaterial({color:c});return m};
-P(0,LY-.15,14.65,17.1,.29,13.7,0xa99e92);
-for(const x of[-8.55,8.55])for(const z of[8.0,21.45])P(x,LY+lobbyRoof/2,z,.42,lobbyRoof,.42,0xd8d2c6);
-S.remove(P(8.55,LY+lobbyRoof/2,14.65,.14,lobbyRoof,13.45,0xffffff));
-for(const [y,z,h,d] of [[lobbyRoof/2,16.32,lobbyRoof,10.29],[lobbyLevel2/2,10.15,lobbyLevel2,2.18],[8.5,10.15,6,2.18],[lobbyRoof/2,8.31,lobbyRoof,1.23]])S.remove(P(-8.55,LY+y,z,.14,h,d,0xffffff));
-for(const x of[-4.87,4.87])P(x,LY+lobbyRoof/2,7.85,7.18,lobbyRoof,.3,0xd8d2c6);
+P(1.05,LY-.15,15.35,19.2,.29,15.1,0xa99e92);
+for(const x of[-8.55,10.65])for(const z of[8.0,22.94])P(x,LY+lobbyRoof/2,z,.42,lobbyRoof,.42,0xd8d2c6);
+S.remove(P(10.65,LY+lobbyRoof/2,15.40,.14,lobbyRoof,14.95,0xffffff));
+for(const [y,z,h,d] of [[lobbyRoof/2,17.07,lobbyRoof,11.79],[lobbyLevel2/2,10.15,lobbyLevel2,2.18],[8.5,10.15,6,2.18],[lobbyRoof/2,8.31,lobbyRoof,1.23]])S.remove(P(-8.55,LY+y,z,.14,h,d,0xffffff));
+for(const x of[-4.87,4.87])P(x<0?x:x+1.05,LY+lobbyRoof/2,7.85,x<0?7.18:9.28,lobbyRoof,.3,0xd8d2c6);
 P(0,LY+7.5,7.85,2.58,8,.3,0xd8d2c6);
-P(0,LY+lobbyRoof/2,21.55,17.1,lobbyRoof,.3,0xbfb6a5);
-P(0,LY+lobbyRoof,14.65,17.25,.24,13.85,0x8d877c);
+P(1.05,LY+lobbyRoof/2,23.05,19.2,lobbyRoof,.3,0xbfb6a5);
+P(1.05,LY+lobbyRoof,15.4,19.35,.24,15.35,0x8d877c);
 const lamp=new T.PointLight(0xffe2bd,.9,14);lamp.position.set(0,LY+4,14);S.add(lamp);
 const sign=board(['DELIVERY','press G or tap button'],2.2,.9);sign.position.set(3.25,LY+3.17,8.02);S.add(sign);
-const quests=board(['DAILY QUESTS','','',''],4.4,2.4);quests.position.set(0,LY+1.58,21.38);quests.rotation.y=Math.PI;S.add(quests);
+const quests=board(['DAILY QUESTS','','',''],4.4,2.4);quests.position.set(0,LY+1.58,22.88);quests.rotation.y=Math.PI;S.add(quests);
 const safe=V(0,LY+.05,15);p.copy(safe);let hold=0,deathSpot=null;
 const rs=$('reset'),back=to=>{
- zip=null;unrag();p.copy(to);stumble=0;stumbleFall=false;diveTime=diveBlend=0;v.set(0,0,0);flip=vault=auto=null;stun=slide=roll=0;
+ zip=null;unrag();p.copy(to);holdingPipe=null;pipeCooldown=0;takeoffForward=0;stumble=0;stumbleFall=false;diveTime=diveBlend=0;v.set(0,0,0);flip=vault=auto=null;stun=slide=roll=0;
  streetDeath=0;
  assistTech=null;assistTime=0;ground=false;jumpBuf=0;lose();
  const black=$('black');black.style.transition='none';black.style.opacity=1;
@@ -1343,10 +1421,10 @@ const headlights=streetBatch(unitBox,lamps,256);
 const fragments=streetBatch(unitBox,sparkGlow,144),bursts=[];
 const colors=[0xc5c7c5,0x313c48,0x8c3a2f,0xcfb67c,0x466371];
 const roadColor=new T.Color();
-for(let i=-7;i<=20;i++)for(let j=-7;j<=7;j++){
+for(let i=-7;i<=25;i++)for(let j=-7;j<=7;j++){
  const x=gridX(i),z=gridZ(j);
  stamp(sidewalk,x,.06,z,12.7,.12,12.7);
- if(i<20){const xMid=(x+gridX(i+1))/2;stamp(stripes,xMid,.028,z,.10,.01,2.6);}
+ if(i<25){const xMid=(x+gridX(i+1))/2;stamp(stripes,xMid,.028,z,.10,.01,2.6);}
  if(j<7){const zMid=(z+gridZ(j+1))/2;stamp(stripes,x,.028,zMid,2.6,.01,.10);}
  if(i<20&&j<7&&j!==0&&(i+j)%3===0){
   const xMid=(x+gridX(i+1))/2,zMid=(z+gridZ(j+1))/2;
@@ -1399,7 +1477,7 @@ function streetRoute(vertical,line,start,span){
  }
 }
 for(let i=-4;i<5;i++)streetRoute(true,(gridX(i)+gridX(i+1))/2,gridZ(-7),gridZ(7)-gridZ(-7));
-for(let j=-4;j<5;j++)if(j!==0)streetRoute(false,(gridZ(j)+gridZ(j+1))/2,gridX(-7),gridX(20)-gridX(-7));
+for(let j=-4;j<5;j++)if(j!==0)streetRoute(false,(gridZ(j)+gridZ(j+1))/2,gridX(-7),gridX(25)-gridX(-7));
 for(const a of cars)routePosition(a,0);
 for(const mesh of [sidewalk,stripes])mesh.instanceMatrix.needsUpdate=true;
 for(const mesh of [carBody,carCab,headlights,fragments])mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -1475,7 +1553,7 @@ const streetLightGlow=new T.MeshBasicMaterial({color:0xffedbc});
 const streetLightBroken=new T.MeshBasicMaterial({color:0x625f51});
 const posts=streetBatch(unitBox,streetLightMetal,320),lightArms=streetBatch(unitBox,streetLightMetal,320);
 const lightHeads=streetBatch(unitBox,streetLightGlow,320),brokenHeads=streetBatch(unitBox,streetLightBroken,320),streetLights=[];
-for(let i=-7;i<=20;i++)for(let j=-7;j<=7;j++){
+for(let i=-7;i<=25;i++)for(let j=-7;j<=7;j++){
  if((i+j)%2)continue;
  const side=i%2?1:-1,x=gridX(i)+side*5.85,z=gridZ(j)+4.25;
  const lamp={x,z,side,broken:0};
@@ -1825,7 +1903,7 @@ function atriumBox(x,y,z,w,h,d,material,solid=false,angle=0){
  const mesh=P(x,LY+y,z,w,h,d,0xffffff,solid);
  mesh.material=material;mesh.rotation.y=angle;mesh.receiveShadow=true;return mesh;
 }
-atriumBox(0,.025,14.65,16.95,.06,13.48,atriumStone);
+atriumBox(1.05,.025,15.40,19.05,.06,14.98,atriumStone);
 for(let n=-3;n<=3;n++){
  atriumBox(n*1.65,.060,14.65,.013,.004,13.3,atriumTrim);
  atriumBox(0,.063,14.65+n*1.45,16.74,.003,.012,atriumTrim);
@@ -1862,24 +1940,24 @@ for(let i=0;i<12;i++){
  atriumBox(Math.cos(a)*3.3,10.86,14+Math.sin(a)*3.3,.13,.035,.13,atriumLight);
 }
 for(const side of [-1,1]){
- for(let z=8.22;z<21.5;z+=1.58){
+ for(let z=8.22;z<23;z+=1.58){
   if(side<0&&z>9.1&&z<11.25)continue;
-  atriumBox(side*8.47,lobbyRoof/2,z,.075,lobbyRoof-.18,.07,atriumTrim);
+  atriumBox((side<0?-8.47:10.57),lobbyRoof/2,z,.075,lobbyRoof-.18,.07,atriumTrim);
  }
- const x=side*8.49;
- if(side>0)atriumBox(x,lobbyRoof/2,14.65,.032,lobbyRoof-.22,13.33,atriumGlass);
+ const x=side<0?-8.49:10.59;
+ if(side>0)atriumBox(x,lobbyRoof/2,15.4,.032,lobbyRoof-.22,14.83,atriumGlass);
  else{
-  atriumBox(x,lobbyRoof/2,16.32,.032,lobbyRoof-.22,10.21,atriumGlass);
+  atriumBox(x,lobbyRoof/2,17.07,.032,lobbyRoof-.22,11.71,atriumGlass);
   atriumBox(x,8.5,10.15,.032,5.78,2.17,atriumGlass);
   atriumBox(x,1.47,10.15,.032,2.76,2.17,atriumGlass);
   atriumBox(x,lobbyRoof/2,8.51,.032,lobbyRoof-.22,1.10,atriumGlass);
  }
 }
 for(let i=0;i<14;i++){
- const z=17.26-i*.49,y=lobbyLevel2*(i+1)/14;
- atriumBox(-3.58,y/2,z,1.55,y,.49,stairStone,true);boxes[boxes.length-1].stair=true;
- atriumBox(-2.76,y+.57,z,.035,1.07,.49,atriumGlass);
- atriumBox(-2.76,y+1.13,z,.065,.06,.50,atriumTrim);
+ const z=19.54-i*.665,y=lobbyLevel2*(i+1)/14;
+ atriumBox(-3.58,y/2,z,1.82,y,.665,stairStone,true);boxes[boxes.length-1].stair=true;
+ atriumBox(-2.64,y+.57,z,.035,1.07,.665,atriumGlass);
+ atriumBox(-2.64,y+1.13,z,.065,.06,.67,atriumTrim);
 }
 atriumBox(-2.99,lobbyLevel2-.11,10.035,4.05,.22,1.37,atriumStone,true);boxes[boxes.length-1].stair=true;
 
@@ -1894,9 +1972,11 @@ function stairRail(x,y,z,w,d){
  return rail;
 }
 stairDeck(.55,lobbyLevel2,10.04,9.10,1.38);
-stairDeck(-6.35,lobbyLevel2,16.02,4.21,10.53);
-stairDeck(0,lobbyLevel2,20.35,16.55,2.25);
-stairDeck(7.02,lobbyLevel2,15.82,2.51,10.27);
+stairDeck(-6.42,lobbyLevel2,16.72,4.30,11.94);
+stairDeck(-6.55,lobbyLevel2,21.09,4.0,3.62);
+stairDeck(4.02,lobbyLevel2,21.09,13.26,3.62);
+stairDeck(1.05,lobbyLevel2,22.35,19.20,1.10);
+stairDeck(8.20,lobbyLevel2,16.54,4.90,11.72);
 stairRail(0.15,lobbyLevel2,19.21,11.15,.035);
 stairRail(-4.23,lobbyLevel2,15.40,.035,5.40);
 stairRail(0.65,lobbyLevel2,10.75,5.65,.035);
@@ -1907,12 +1987,16 @@ for(let i=0;i<upperFlightSteps;i++){
  stairRail(upperFlightX-.91,y,z,.032,.486);
  stairRail(upperFlightX+.91,y,z,.032,.486);
 }
-stairDeck(0,lobbyLevel3,19.61,16.55,3.74);
-stairDeck(-6.52,lobbyLevel3,14.32,3.93,7.32);
+stairDeck(1.05,lobbyLevel3,20.32,19.20,5.16);
+stairDeck(-6.58,lobbyLevel3,14.32,3.94,7.32);
 stairDeck(-1.35,lobbyLevel3,10.02,14.02,1.72);
 stairRail(-.77,lobbyLevel3,17.74,9.18,.036);
 stairRail(-4.55,lobbyLevel3,13.50,.036,5.77);
 stairRail(.28,lobbyLevel3,10.89,9.56,.036);
+for(const [x,z] of [[-7.52,12.25],[-7.52,18.55],[-7.52,22],[8.85,12.25],[8.85,18.55],[8.85,22]]){
+ const height=z>=18.55?lobbyLevel3:lobbyLevel2;
+ atriumBox(x,height/2,z,.40,height,.40,atriumStone,true);
+}
 const lobbyFloorLabels=[
  [1,0,0,13.85],[2,lobbyLevel2,-5.58,15.4],[3,lobbyLevel3,-5.73,15.1]
 ];
@@ -1922,6 +2006,17 @@ for(const [floor,height,x,z] of lobbyFloorLabels){
  badge.rotation.x=-Math.PI/2;S.add(badge);
 }
 
+const pipeMaterial=new T.MeshStandardMaterial({color:0x667985,roughness:.41,metalness:.60});
+for(const [i,j,offset] of [[0,0,1.2],[1,0,-1.15],[2,1,1.0],[-1,1,1.25],[4,0,-1.25],[9,0,1.25],[21,0,1.25],[24,0,1.1]]){
+ const x=gridX(i)+offset,z=gridZ(j)+2.8,base=H(i,j),y=base+2.65,half=1.33;
+ const pipe=new T.Mesh(new T.CylinderGeometry(.074,.074,half*2,10),pipeMaterial);
+ pipe.rotation.x=Math.PI/2;pipe.position.set(x,y,z);S.add(pipe);
+ for(const dz of [-half,half]){
+  const post=new T.Mesh(new T.CylinderGeometry(.09,.09,y-base,9),pipeMaterial);
+  post.position.set(x,(base+y)/2,z+dz);S.add(post);
+ }
+ hangBars.push({x,y,z,half});
+}
 const bridgeStart=-4.97,bridgeEnd=gridX(-1)+5.34,bridgeTop=H(-1,1)+.025;
 const bridgeStep=.41,bridgeCount=Math.ceil((bridgeStart-bridgeEnd)/bridgeStep);
 for(let i=0;i<bridgeCount;i++){
