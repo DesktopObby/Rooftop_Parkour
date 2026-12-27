@@ -1,5 +1,6 @@
 param(
     [string]$Avd,
+    [ValidateSet("auto","host","swiftshader_indirect")][string]$Gpu = "auto",
     [string]$Apk
 )
 $ErrorActionPreference = 'Stop'
@@ -24,7 +25,7 @@ function Find-GameEmulator {
 
 $serial = Find-GameEmulator
 if (!$serial) {
-    Start-Process -FilePath $emulator -ArgumentList @('-avd', $Avd, '-gpu', 'swiftshader_indirect')
+    Start-Process -FilePath $emulator -ArgumentList @('-avd', $Avd, '-gpu', $Gpu, '-feature', '-Vulkan')
 }
 $deadline = (Get-Date).AddMinutes(4)
 do {
