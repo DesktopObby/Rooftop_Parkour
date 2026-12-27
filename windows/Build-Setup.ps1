@@ -39,13 +39,14 @@ $page = Replace-GameText $page "if(document.pointerLockElement===R.domElement)do
 $page = Replace-GameText $page "if(native||pendingLock||!R.domElement.requestPointerLock)return;" "if(desktopPointer){if(!native)desktopPointer.postMessage('capture');return;}if(native||pendingLock||!R.domElement.requestPointerLock)return;"
 $page = Replace-GameText $page "aiming=true;setPointer(native?'locked':'aim');" "aiming=true;if(!desktopPointer||native)setPointer(native?'locked':'aim');"
 $page = Replace-GameText $page "if(native&&aiming&&!rag)cameraDelta(e.movementX,e.movementY);" "if(!desktopPointer&&native&&aiming&&!rag)cameraDelta(e.movementX,e.movementY);"
-$page = Replace-GameText $page '</head><body>' '<style>#rp-artifact-clone[data-pointer="locked"] #game-cursor{display:none;}#rp-artifact-clone[data-pointer="locked"]>canvas:first-child{cursor:default;}</style></head><body>'
+$page = Replace-GameText $page '</head><body>' '<style>#rp-artifact-clone[data-pointer="locked"] #game-cursor{display:none;}</style></head><body>'
 [IO.File]::WriteAllText((Join-Path $game 'index.html'), $page, [Text.UTF8Encoding]::new($false))
 if (!(Test-Path "$licenses/Three.js.txt")) {
     Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/mrdoob/three.js/r128/LICENSE' -OutFile "$licenses/Three.js.txt"
 }
 Copy-Item -LiteralPath "$sdk/LICENSE.txt" -Destination "$licenses/WebView2.txt" -Force
 Copy-Item -LiteralPath "$sdk/NOTICE.txt" -Destination "$licenses/WebView2-NOTICE.txt" -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../android/assets/Rooftop-Bailed-OFL.txt') -Destination $licenses -Force
 Copy-Item -LiteralPath "$sdk/build/native/x64/WebView2Loader.dll","$sdk/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$sdk/lib/net462/Microsoft.Web.WebView2.Core.dll" -Destination $app -Force
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
