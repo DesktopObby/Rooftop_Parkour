@@ -5,8 +5,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (!$Apk) {
-    $Apk = Join-Path $PSScriptRoot 'Rooftop-Parkour-R30-v1.0.0.apk'
-    if (!(Test-Path -LiteralPath $Apk)) { $Apk = Join-Path $PSScriptRoot 'releases/Rooftop-Parkour-R30-v1.0.0.apk' }
+    $Apk = Join-Path $PSScriptRoot 'Rooftop-Parkour-R30-v1.3.0.apk'
+    if (!(Test-Path -LiteralPath $Apk)) { $Apk = Join-Path $PSScriptRoot 'releases/Rooftop-Parkour-R30-v1.3.0.apk' }
 }
 $sdk = Join-Path $env:LOCALAPPDATA 'Android/Sdk'
 $adb = Join-Path $sdk 'platform-tools/adb.exe'
