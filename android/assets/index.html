@@ -74,11 +74,44 @@
 #rp-artifact-clone #msg{top:30%;left:50%;width:min(48%,540px);translate:-50% 0;overflow-wrap:anywhere;}
 #rp-artifact-clone #tricks button{overflow:hidden;min-width:0;}
 @media(max-width:620px){#rp-artifact-clone #top button{min-height:26px;}#rp-artifact-clone #tricks{top:78px;}}
+
+#rp-artifact-clone #book{display:block;box-sizing:border-box;z-index:8;top:54px;left:10px;right:auto;width:min(520px,calc(100% - 20px));max-height:calc(100% - 66px);overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:12px;background:#10171bf7;color:#f2eee5;border-top:3px solid #cba44e;}
+#rp-artifact-clone #book[hidden]{display:none;}
+#rp-artifact-clone #book header{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#rp-artifact-clone #book h2{margin:0;font-size:20px;}
+#rp-artifact-clone #book p{margin:6px 0;font-size:12px;}
+#rp-artifact-clone #book dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:4px 12px;margin:8px 0;}
+#rp-artifact-clone #book dl>div{padding:4px 0;border-top:1px solid #ffffff20;}
+#rp-artifact-clone #book dt{color:#f1cb79;}
+#rp-artifact-clone #book dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:3px;}
+#rp-artifact-clone #book kbd{font:inherit;font-size:11px;background:#29343a;padding:0 4px;border-radius:2px;white-space:nowrap;}
+#rp-artifact-clone #book .book-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+@media(max-width:620px){#rp-artifact-clone #book{top:73px;max-height:calc(100% - 85px);}}
 </style>
 <section id="rp-artifact-clone" aria-label="Rooftop Parkour">
-<div id="top"><button id="view">3rd Person</button><button id="guide">Moves</button><button id="reset">Lobby</button><button id="capture" type="button">LOCK MOUSE</button><button id="shop-toggle" type="button" aria-expanded="false">Shop</button><button id="settings-toggle" type="button" aria-expanded="false">Settings</button></div>
+<div id="top"><button id="view">3rd Person</button><button id="guide" type="button" aria-expanded="false" aria-controls="book">Trick Book</button><button id="reset">Lobby</button><button id="capture" type="button">LOCK MOUSE</button><button id="shop-toggle" type="button" aria-expanded="false">Shop</button><button id="settings-toggle" type="button" aria-expanded="false">Settings</button></div>
 <div id="black" style="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:9"></div><div id="msg"></div><button id="act">📦 Start Delivery (G)</button><div id="hud"></div><div id="tricks"></div><div id="stick"><div id="knob"></div></div><div id="pad"></div><div id="flip"><div id="fknob">Flip</div></div>
-<div id="book"></div>
+<section id="book" aria-labelledby="book-title" hidden>
+ <header><h2 id="book-title">Trick Book</h2><button id="book-close" type="button">Close</button></header>
+ <p>Jump first. Keep the earlier direction held while adding the next key. On touch screens, use the move buttons and the flip stick.</p>
+ <dl>
+  <div><dt>Frontflip</dt><dd><kbd>Shift + W</kbd></dd></div>
+  <div><dt>Backflip</dt><dd><kbd>Shift + S</kbd></dd></div>
+  <div><dt>Sideflip</dt><dd><kbd>Shift + A / D</kbd></dd></div>
+  <div><dt>Gainer</dt><dd><kbd>Forward speed</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + S</kbd></dd></div>
+  <div><dt>Webster</dt><dd><kbd>Forward speed</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + W</kbd></dd></div>
+  <div><dt>Cork</dt><dd><kbd>Shift + A / D</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + S</kbd></dd></div>
+  <div><dt>Aerial</dt><dd><kbd>Shift + W</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + A / D</kbd></dd></div>
+  <div><dt>Front Full</dt><dd><kbd>Shift + S</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + A / D</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + W</kbd></dd></div>
+  <div><dt>Cork 720</dt><dd><kbd>Shift + W</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + A / D</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + S</kbd></dd></div>
+  <div><dt>360 Spin</dt><dd><kbd>X</kbd></dd></div>
+  <div><dt>Dive</dt><dd><kbd>B</kbd></dd></div>
+  <div><dt>Swallow</dt><dd><kbd>B</kbd> <span aria-hidden="true">→</span><span class="book-sr"> then </span> <kbd>Shift + W</kbd></dd></div>
+ </dl>
+ <details><summary>Movement controls</summary>
+  <p>WASD Move · Z Walk · Space Jump / wall jump · C Climb · Ctrl Slide / safety roll · V Camera · G Delivery · R Respawn / hold for lobby · Alt Release mouse</p>
+ </details>
+</section>
 <button id="lobby-shop" type="button" hidden>Open Shop</button>
 <div id="delivery-readout" hidden><span id="delivery-arrow" aria-hidden="true">↑</span><span id="delivery-label"></span></div>
 <section id="shop" aria-label="Rooftop Supply" hidden>
@@ -633,8 +666,17 @@ R.domElement.onpointerup=R.domElement.onpointercancel=R.domElement.onlostpointer
  if(look&&e.pointerId===look.id){look=pinch;pinch=null;}
 };
 $('reset').onclick=()=>{zip=null;unrag();p.set(0,H(0,0)+.1,2);v.set(0,0,0);flip=vault=null;stun=0};
-$('book').innerHTML='<b>WASD</b> Move · <b>Z</b> Walk · <b>Space</b> Jump / wall jump<br><b>Shift+W/A/S/D</b> Hold to flip · <b>X</b> 360 · <b>W → Shift+S</b> Gainer · <b>S → Shift+W</b> Webster · <b>A/D → Shift+S</b> Cork<br><b>W → Shift+A/D</b> Aerial · <b>S+A/D → Shift+W</b> Front Full · <b>W+A/D → Shift+S</b> Cork 720<br><b>W → Shift+A/D</b> Aerial · <b>S+A/D → Shift+W</b> Front Full · <b>W+A/D → Shift+S</b> Cork 720<br><b>B</b> Dive in air · <b>B + Shift+W</b> Swallow · <b>C</b> Climb · <b>Ctrl</b> Slide / hold before landing to roll · <b>V</b> Camera · <b>G</b> Delivery<br><b>R</b> Respawn · hold for lobby<br>Click to lock the cursor · <b>Alt</b> to release<br>Land cleanly to stack points. Bank after 2.5 seconds.';
-$('guide').onclick=()=>$('book').style.display=$('book').style.display=='block'?'none':'block';
+const trickBook=$('book'),trickBookToggle=$('guide');
+function showTrickBook(open){
+ if(open){
+  if(intro>=0)endIntro();
+  unlock();clearGameKeys();
+ }
+ trickBook.hidden=!open;
+ trickBookToggle.setAttribute('aria-expanded',String(open));
+}
+trickBookToggle.onclick=()=>showTrickBook(trickBook.hidden);
+$('book-close').onclick=()=>{showTrickBook(false);trickBookToggle.focus();};
 const onPad=()=>pads.some(d=>Math.abs(p.x-d.x)<2&&Math.abs(p.z-d.z)<2&&p.y>d.y-.6);
 let blocksByCell=null;
 const blockSize=17;
