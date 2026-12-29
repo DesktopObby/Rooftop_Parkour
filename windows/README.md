@@ -1,6 +1,6 @@
 # Rooftop Parkour R30 Windows
 
-설치 파일은 `releases/Rooftop-Parkour-R30-Windows-x64-v1.5.1-Setup.exe`에 있습니다. Windows 10 버전 1809 이상 또는 Windows 11 x64가 필요합니다. 관리 권한 없이 현재 Windows 사용자 계정에 설치하고, 바탕화면과 시작 메뉴에 **Rooftop Parkour R30** 바로가기를 추가합니다.
+설치 파일은 `releases/Rooftop-Parkour-R30-Windows-x64-v1.5.2-Setup.exe`에 있습니다. Windows 10 버전 1809 이상 또는 Windows 11 x64가 필요합니다. 관리 권한 없이 현재 Windows 사용자 계정에 설치하고, 바탕화면과 시작 메뉴에 **Rooftop Parkour R30** 바로가기를 추가합니다.
 
 앱은 WebView2 Runtime에서 로컬 게임을 실행합니다. Runtime이 없으면 설치 중 Microsoft 설치 프로그램을 실행하므로 그때는 인터넷 연결이 필요합니다. 게임 자체는 오프라인으로 실행됩니다. 설치 파일에는 Windows 코드 서명이 없습니다.
 

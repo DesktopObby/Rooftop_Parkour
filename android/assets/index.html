@@ -1973,6 +1973,14 @@ for(const side of [-1,1]){
   atriumBox((side<0?-8.47:10.57),lobbyRoof/2,z,.075,lobbyRoof-.18,.07,atriumTrim);
  }
  const x=side<0?-8.49:10.59;
+ for(const y of [.055,lobbyRoof-.055]){
+  atriumBox(x,y,15.40,.15,.16,15.12,atriumTrim);
+ }
+ if(side>0){
+  for(const z of [8.05,22.90])atriumBox(x,lobbyRoof/2,z,.15,lobbyRoof,.18,atriumTrim);
+ }else{
+  for(const z of [8.05,9.07,11.23,22.90])atriumBox(x,lobbyRoof/2,z,.15,lobbyRoof,.10,atriumTrim);
+ }
  if(side>0)atriumBox(x,lobbyRoof/2,15.4,.032,lobbyRoof-.22,14.83,atriumGlass);
  else{
   atriumBox(x,lobbyRoof/2,17.07,.032,lobbyRoof-.22,11.71,atriumGlass);
@@ -2000,6 +2008,11 @@ function stairRail(x,y,z,w,d){
  atriumBox(x,y+.99,z,w+.013,.048,d+.013,atriumTrim);
  return rail;
 }
+const lobbyFrontWallInside=8.0,lobbyFrontDeckEdge=9.35;
+for(const level of [lobbyLevel2,lobbyLevel3]){
+ const frontSeam=lobbyFrontWallInside-.025,deckSeam=lobbyFrontDeckEdge;
+ stairDeck(1.05,level,(frontSeam+deckSeam)/2,19.21,deckSeam-frontSeam);
+}
 stairDeck(.55,lobbyLevel2,10.04,9.10,1.38);
 stairDeck(-6.42,lobbyLevel2,16.72,4.30,11.94);
 stairDeck(-6.55,lobbyLevel2,21.09,4.0,3.62);
@@ -2019,7 +2032,7 @@ for(let i=0;i<upperFlightSteps;i++){
 }
 stairDeck(1.05,lobbyLevel3,20.32,19.20,5.16);
 stairDeck(-6.58,lobbyLevel3,14.32,3.94,7.32);
-stairDeck(-1.35,lobbyLevel3,10.02,14.02,1.72);
+stairDeck(-1.35,lobbyLevel3,10.115,14.02,1.53);
 stairRail(-.77,lobbyLevel3,17.74,9.18,.036);
 stairRail(-4.55,lobbyLevel3,13.50,.036,5.77);
 stairRail(-.07,lobbyLevel3,10.88,8.89,.036);
